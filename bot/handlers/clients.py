@@ -2,10 +2,10 @@ from aiogram import F, Router
 from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import Message
+from aiogram.types import CallbackQuery, Message
 
 from bot import repo
-from bot.keyboards import BTN_ADD_CLIENT, main_menu
+from bot.keyboards import BTN_ADD_CLIENT, BTN_CLIENTS, ClientCb, client_card, clients_list, main_menu
 
 router = Router()
 
@@ -13,6 +13,18 @@ router = Router()
 class AddClient(StatesGroup):
     name = State()
     phone = State()
+
+
+class EditNotes(StatesGroup):
+    text = State()
+
+
+def card_text(c) -> str:
+    lines = [c["name"]]
+    if c["phone"]:
+        lines.append(f"Телефон: {c['phone']}")
+    lines.append(f"Заметка: {c['notes'] or 'пусто'}")
+    return "\n".join(lines)
 
 
 @router.message(Command("cancel"), ~StateFilter(None))
@@ -43,3 +55,43 @@ async def add_phone(message: Message, state: FSMContext, db):
     await repo.add_client(db, master_id, data["name"], phone)
     await state.clear()
     await message.answer(f"Добавил: {data['name']}", reply_markup=main_menu())
+
+
+@router.message(StateFilter(None), F.text == BTN_CLIENTS)
+@router.message(StateFilter(None), Command("clients"))
+async def show_clients(message: Message, db):
+    master_id = await repo.ensure_master(db, message.from_user.id)
+    clients = await repo.list_clients(db, master_id)
+    if not clients:
+        await message.answer("Клиентов пока нет. Добавь первого кнопкой «Новый клиент»")
+        return
+    await message.answer(f"Клиентов: {len(clients)}", reply_markup=clients_list(clients))
+
+
+@router.callback_query(ClientCb.filter(F.action == "open"))
+async def open_client(call: CallbackQuery, callback_data: ClientCb, db):
+    master_id = await repo.ensure_master(db, call.from_user.id)
+    c = await repo.get_client(db, master_id, callback_data.id)
+    if not c:
+        await call.answer("Клиент не найден", show_alert=True)
+        return
+    await call.message.answer(card_text(c), reply_markup=client_card(c["id"]))
+    await call.answer()
+
+
+@router.callback_query(ClientCb.filter(F.action == "notes"))
+async def notes_start(call: CallbackQuery, callback_data: ClientCb, state: FSMContext):
+    await state.set_state(EditNotes.text)
+    await state.update_data(client_id=callback_data.id)
+    await call.message.answer("Напиши заметку про клиента (что любит, аллергии и тп). Старая заменится")
+    await call.answer()
+
+
+@router.message(EditNotes.text, F.text)
+async def notes_save(message: Message, state: FSMContext, db):
+    data = await state.get_data()
+    master_id = await repo.ensure_master(db, message.from_user.id)
+    await repo.set_client_notes(db, master_id, data["client_id"], message.text)
+    await state.clear()
+    c = await repo.get_client(db, master_id, data["client_id"])
+    await message.answer(card_text(c), reply_markup=client_card(c["id"]))

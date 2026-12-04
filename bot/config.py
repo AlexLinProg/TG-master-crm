@@ -6,6 +6,7 @@ class Settings(BaseSettings):
 
     bot_token: str = ""
     db_path: str = "crm.db"
+    tz: str = "Europe/Moscow"
 
 
 settings = Settings()

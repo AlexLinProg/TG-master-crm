@@ -32,6 +32,7 @@ def clients_list(clients) -> InlineKeyboardMarkup:
 
 def client_card(client_id: int) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
+    kb.button(text="Записать", callback_data=ClientCb(action="book", id=client_id))
     kb.button(text="Заметка", callback_data=ClientCb(action="notes", id=client_id))
     return kb.as_markup()
 
@@ -46,5 +47,17 @@ def services_kb(services) -> InlineKeyboardMarkup:
     for s in services:
         kb.button(text=f"Убрать «{s['title']}»", callback_data=ServiceCb(action="del", id=s["id"]))
     kb.button(text="Добавить услугу", callback_data=ServiceCb(action="add"))
+    kb.adjust(1)
+    return kb.as_markup()
+
+
+class BookCb(CallbackData, prefix="bk"):
+    service_id: int
+
+
+def pick_service(services) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    for s in services:
+        kb.button(text=f"{s['title']} ({s['price']} ₽)", callback_data=BookCb(service_id=s["id"]))
     kb.adjust(1)
     return kb.as_markup()

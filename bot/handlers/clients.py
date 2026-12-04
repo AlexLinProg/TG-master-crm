@@ -19,11 +19,17 @@ class EditNotes(StatesGroup):
     text = State()
 
 
-def card_text(c) -> str:
+async def card_text(db, c) -> str:
     lines = [c["name"]]
     if c["phone"]:
         lines.append(f"Телефон: {c['phone']}")
     lines.append(f"Заметка: {c['notes'] or 'пусто'}")
+    visits = await repo.client_history(db, c["master_id"], c["id"])
+    if visits:
+        lines.append("\nПоследние визиты:")
+        for v in visits:
+            day = f"{v['starts_at'][8:10]}.{v['starts_at'][5:7]}.{v['starts_at'][2:4]}"
+            lines.append(f"{day} {v['service_title'] or 'без услуги'}, {v['price']} ₽")
     return "\n".join(lines)
 
 
@@ -75,7 +81,7 @@ async def open_client(call: CallbackQuery, callback_data: ClientCb, db):
     if not c:
         await call.answer("Клиент не найден", show_alert=True)
         return
-    await call.message.answer(card_text(c), reply_markup=client_card(c["id"]))
+    await call.message.answer(await card_text(db, c), reply_markup=client_card(c["id"]))
     await call.answer()
 
 
@@ -94,7 +100,7 @@ async def notes_save(message: Message, state: FSMContext, db):
     await repo.set_client_notes(db, master_id, data["client_id"], message.text)
     await state.clear()
     c = await repo.get_client(db, master_id, data["client_id"])
-    await message.answer(card_text(c), reply_markup=client_card(c["id"]))
+    await message.answer(await card_text(db, c), reply_markup=client_card(c["id"]))
 
 
 @router.message(StateFilter(None), Command("find"))

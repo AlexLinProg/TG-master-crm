@@ -1,10 +1,13 @@
+from datetime import timedelta
+
 from aiogram import F, Router
+from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 
 from bot import repo
-from bot.keyboards import BookCb, ClientCb, main_menu, pick_service
+from bot.keyboards import BTN_DAY, ApptCb, BookCb, ClientCb, day_kb, main_menu, pick_service
 from bot.timeutil import now_local, parse_when
 
 router = Router()
@@ -56,3 +59,46 @@ async def book_when(message: Message, state: FSMContext, db):
         f"Записал: {client['name']}, {service['title']}, {when:%d.%m в %H:%M}",
         reply_markup=main_menu(),
     )
+
+
+STATUS_MARK = {"planned": "", "done": " (пришёл)", "no_show": " (не пришёл)"}
+WEEKDAYS = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"]
+
+
+async def day_view(db, tg_id: int, shift: int):
+    master_id = await repo.ensure_master(db, tg_id)
+    day = now_local().date() + timedelta(days=shift)
+    items = await repo.appointments_for_day(db, master_id, day)
+    lines = [f"{day:%d.%m} {WEEKDAYS[day.weekday()]}"]
+    if not items:
+        lines.append("записей нет")
+    for a in items:
+        lines.append(
+            f"{a['starts_at'][11:16]} {a['client_name']} - {a['service_title'] or 'без услуги'}, "
+            f"{a['price']} ₽{STATUS_MARK.get(a['status'], '')}"
+        )
+    return "\n".join(lines), day_kb(items, shift)
+
+
+@router.message(StateFilter(None), F.text == BTN_DAY)
+@router.message(StateFilter(None), Command("today"))
+async def show_today(message: Message, db):
+    text, kb = await day_view(db, message.from_user.id, 0)
+    await message.answer(text, reply_markup=kb)
+
+
+@router.callback_query(ApptCb.filter(F.action == "day"))
+async def show_day(call: CallbackQuery, callback_data: ApptCb, db):
+    text, kb = await day_view(db, call.from_user.id, callback_data.shift)
+    await call.message.edit_text(text, reply_markup=kb)
+    await call.answer()
+
+
+@router.callback_query(ApptCb.filter(F.action.in_({"done", "no_show", "cancel"})))
+async def change_status(call: CallbackQuery, callback_data: ApptCb, db):
+    master_id = await repo.ensure_master(db, call.from_user.id)
+    status = "cancelled" if callback_data.action == "cancel" else callback_data.action
+    await repo.set_appointment_status(db, master_id, callback_data.id, status)
+    text, kb = await day_view(db, call.from_user.id, callback_data.shift)
+    await call.message.edit_text(text, reply_markup=kb)
+    await call.answer("Готово")

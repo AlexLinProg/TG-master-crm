@@ -5,13 +5,14 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 BTN_CLIENTS = "Клиенты"
 BTN_ADD_CLIENT = "Новый клиент"
 BTN_SERVICES = "Услуги"
+BTN_DAY = "Записи"
 
 
 def main_menu() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
             [KeyboardButton(text=BTN_CLIENTS), KeyboardButton(text=BTN_ADD_CLIENT)],
-            [KeyboardButton(text=BTN_SERVICES)],
+            [KeyboardButton(text=BTN_DAY), KeyboardButton(text=BTN_SERVICES)],
         ],
         resize_keyboard=True,
     )
@@ -60,4 +61,28 @@ def pick_service(services) -> InlineKeyboardMarkup:
     for s in services:
         kb.button(text=f"{s['title']} ({s['price']} ₽)", callback_data=BookCb(service_id=s["id"]))
     kb.adjust(1)
+    return kb.as_markup()
+
+
+class ApptCb(CallbackData, prefix="ap"):
+    action: str  # done, no_show, cancel, day
+    id: int = 0
+    shift: int = 0
+
+
+def day_kb(appointments, shift: int) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    sizes = []
+    for a in appointments:
+        if a["status"] != "planned":
+            continue
+        t = a["starts_at"][11:16]
+        kb.button(text=f"{t} пришёл", callback_data=ApptCb(action="done", id=a["id"], shift=shift))
+        kb.button(text="не пришёл", callback_data=ApptCb(action="no_show", id=a["id"], shift=shift))
+        kb.button(text="отмена", callback_data=ApptCb(action="cancel", id=a["id"], shift=shift))
+        sizes.append(3)
+    kb.button(text="<", callback_data=ApptCb(action="day", shift=shift - 1))
+    kb.button(text=">", callback_data=ApptCb(action="day", shift=shift + 1))
+    sizes.append(2)
+    kb.adjust(*sizes)
     return kb.as_markup()

@@ -5,7 +5,7 @@ from aiogram import Bot, Dispatcher
 
 from bot.config import settings
 from bot.db import connect
-from bot.handlers import clients, start
+from bot.handlers import clients, services, start
 
 
 async def main():
@@ -15,6 +15,7 @@ async def main():
     dp = Dispatcher(db=db)
     dp.include_router(start.router)
     dp.include_router(clients.router)
+    dp.include_router(services.router)
     try:
         await dp.start_polling(bot)
     finally:

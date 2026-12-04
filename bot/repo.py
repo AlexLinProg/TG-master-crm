@@ -1,4 +1,8 @@
+from datetime import date, datetime, timedelta
+
 import aiosqlite
+
+TIME_FMT = "%Y-%m-%d %H:%M"
 
 
 async def ensure_master(db: aiosqlite.Connection, tg_id: int, name: str = "") -> int:
@@ -87,3 +91,48 @@ async def archive_service(db, master_id: int, service_id: int):
         "UPDATE services SET archived = 1 WHERE id = ? AND master_id = ?", (service_id, master_id)
     )
     await db.commit()
+
+
+# записи. status: planned, done, cancelled, no_show
+
+async def add_appointment(db, master_id: int, client_id: int, service_id: int | None,
+                          starts_at: datetime, price: int) -> int:
+    cur = await db.execute(
+        "INSERT INTO appointments (master_id, client_id, service_id, starts_at, price) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (master_id, client_id, service_id, starts_at.strftime(TIME_FMT), price),
+    )
+    await db.commit()
+    return cur.lastrowid
+
+
+async def appointments_for_day(db, master_id: int, day: date):
+    start = datetime.combine(day, datetime.min.time())
+    end = start + timedelta(days=1)
+    cur = await db.execute(
+        "SELECT a.*, c.name AS client_name, s.title AS service_title FROM appointments a "
+        "JOIN clients c ON c.id = a.client_id LEFT JOIN services s ON s.id = a.service_id "
+        "WHERE a.master_id = ? AND a.starts_at >= ? AND a.starts_at < ? AND a.status != 'cancelled' "
+        "ORDER BY a.starts_at",
+        (master_id, start.strftime(TIME_FMT), end.strftime(TIME_FMT)),
+    )
+    return await cur.fetchall()
+
+
+async def set_appointment_status(db, master_id: int, appointment_id: int, status: str):
+    await db.execute(
+        "UPDATE appointments SET status = ? WHERE id = ? AND master_id = ?",
+        (status, appointment_id, master_id),
+    )
+    await db.commit()
+
+
+async def client_history(db, master_id: int, client_id: int, limit: int = 5):
+    cur = await db.execute(
+        "SELECT a.*, s.title AS service_title FROM appointments a "
+        "LEFT JOIN services s ON s.id = a.service_id "
+        "WHERE a.master_id = ? AND a.client_id = ? AND a.status = 'done' "
+        "ORDER BY a.starts_at DESC LIMIT ?",
+        (master_id, client_id, limit),
+    )
+    return await cur.fetchall()

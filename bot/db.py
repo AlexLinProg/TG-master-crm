@@ -27,6 +27,20 @@ CREATE TABLE IF NOT EXISTS services (
     duration_min INTEGER NOT NULL DEFAULT 60,
     archived INTEGER NOT NULL DEFAULT 0
 );
+
+-- время храню локальное мастера, строкой 'YYYY-MM-DD HH:MM'
+CREATE TABLE IF NOT EXISTS appointments (
+    id INTEGER PRIMARY KEY,
+    master_id INTEGER NOT NULL REFERENCES masters(id),
+    client_id INTEGER NOT NULL REFERENCES clients(id),
+    service_id INTEGER REFERENCES services(id),
+    starts_at TEXT NOT NULL,
+    price INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'planned',
+    reminded_day INTEGER NOT NULL DEFAULT 0,
+    reminded_2h INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_appointments_master_time ON appointments(master_id, starts_at);
 """
 
 

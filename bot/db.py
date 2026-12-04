@@ -18,6 +18,15 @@ CREATE TABLE IF NOT EXISTS clients (
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_clients_master ON clients(master_id);
+
+CREATE TABLE IF NOT EXISTS services (
+    id INTEGER PRIMARY KEY,
+    master_id INTEGER NOT NULL REFERENCES masters(id),
+    title TEXT NOT NULL,
+    price INTEGER NOT NULL DEFAULT 0,
+    duration_min INTEGER NOT NULL DEFAULT 60,
+    archived INTEGER NOT NULL DEFAULT 0
+);
 """
 
 

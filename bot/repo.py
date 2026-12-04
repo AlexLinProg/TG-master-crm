@@ -53,3 +53,37 @@ async def set_client_notes(db, master_id: int, client_id: int, notes: str):
         (notes.strip(), client_id, master_id),
     )
     await db.commit()
+
+
+# услуги. цены в рублях целым числом, копейки мастерам не нужны
+
+async def add_service(db, master_id: int, title: str, price: int, duration_min: int = 60) -> int:
+    cur = await db.execute(
+        "INSERT INTO services (master_id, title, price, duration_min) VALUES (?, ?, ?, ?)",
+        (master_id, title.strip(), price, duration_min),
+    )
+    await db.commit()
+    return cur.lastrowid
+
+
+async def list_services(db, master_id: int):
+    cur = await db.execute(
+        "SELECT * FROM services WHERE master_id = ? AND archived = 0 ORDER BY title COLLATE NOCASE",
+        (master_id,),
+    )
+    return await cur.fetchall()
+
+
+async def get_service(db, master_id: int, service_id: int):
+    cur = await db.execute(
+        "SELECT * FROM services WHERE id = ? AND master_id = ?", (service_id, master_id)
+    )
+    return await cur.fetchone()
+
+
+async def archive_service(db, master_id: int, service_id: int):
+    # не удаляем, чтобы старые записи не потеряли услугу
+    await db.execute(
+        "UPDATE services SET archived = 1 WHERE id = ? AND master_id = ?", (service_id, master_id)
+    )
+    await db.commit()

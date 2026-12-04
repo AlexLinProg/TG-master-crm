@@ -1,5 +1,5 @@
 from aiogram import F, Router
-from aiogram.filters import Command, StateFilter
+from aiogram.filters import Command, CommandObject, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
@@ -95,3 +95,16 @@ async def notes_save(message: Message, state: FSMContext, db):
     await state.clear()
     c = await repo.get_client(db, master_id, data["client_id"])
     await message.answer(card_text(c), reply_markup=client_card(c["id"]))
+
+
+@router.message(StateFilter(None), Command("find"))
+async def find(message: Message, command: CommandObject, db):
+    if not command.args:
+        await message.answer("Напиши так: /find Аня или /find 916")
+        return
+    master_id = await repo.ensure_master(db, message.from_user.id)
+    found = await repo.find_clients(db, master_id, command.args)
+    if not found:
+        await message.answer("Никого не нашёл")
+        return
+    await message.answer(f"Нашёл: {len(found)}", reply_markup=clients_list(found))

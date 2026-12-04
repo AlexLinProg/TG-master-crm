@@ -43,7 +43,7 @@ async def find_clients(db, master_id: int, query: str):
     q = f"%{query.strip().lower()}%"
     digits = "".join(ch for ch in query if ch.isdigit())
     cur = await db.execute(
-        "SELECT * FROM clients WHERE master_id = ? AND (lower(name) LIKE ? OR (? != '' AND "
+        "SELECT * FROM clients WHERE master_id = ? AND (py_lower(name) LIKE ? OR (? != '' AND "
         "replace(replace(replace(replace(phone,' ',''),'-',''),'(',''),')','') LIKE ?)) "
         "ORDER BY name COLLATE NOCASE",
         (master_id, q, digits, f"%{digits}%"),

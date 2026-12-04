@@ -48,6 +48,8 @@ async def connect(path: str) -> aiosqlite.Connection:
     db = await aiosqlite.connect(path)
     db.row_factory = aiosqlite.Row
     await db.execute("PRAGMA foreign_keys = ON")
+    # встроенный lower() в sqlite не понимает кириллицу
+    await db.create_function("py_lower", 1, lambda v: v.lower() if isinstance(v, str) else v)
     await db.executescript(SCHEMA)
     await db.commit()
     return db

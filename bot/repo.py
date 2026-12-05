@@ -1,3 +1,4 @@
+import secrets
 from datetime import date, datetime, timedelta
 
 import aiosqlite
@@ -57,6 +58,30 @@ async def set_client_notes(db, master_id: int, client_id: int, notes: str):
         (notes.strip(), client_id, master_id),
     )
     await db.commit()
+
+
+async def client_invite(db, master_id: int, client_id: int) -> str:
+    """код для ссылки t.me/bot?start=<код>, по нему клиент привязывает свой телеграм"""
+    c = await get_client(db, master_id, client_id)
+    if c["invite"]:
+        return c["invite"]
+    code = secrets.token_urlsafe(8)
+    await db.execute("UPDATE clients SET invite = ? WHERE id = ?", (code, client_id))
+    await db.commit()
+    return code
+
+
+async def link_client(db, code: str, tg_id: int):
+    cur = await db.execute(
+        "SELECT c.*, m.name AS master_name FROM clients c JOIN masters m ON m.id = c.master_id "
+        "WHERE c.invite = ?", (code,)
+    )
+    c = await cur.fetchone()
+    if not c:
+        return None
+    await db.execute("UPDATE clients SET tg_id = ? WHERE id = ?", (tg_id, c["id"]))
+    await db.commit()
+    return c
 
 
 # услуги. цены в рублях целым числом, копейки мастерам не нужны

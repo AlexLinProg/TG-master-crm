@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS clients (
     phone TEXT NOT NULL DEFAULT '',
     notes TEXT NOT NULL DEFAULT '',
     tg_id INTEGER,
+    invite TEXT UNIQUE,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_clients_master ON clients(master_id);

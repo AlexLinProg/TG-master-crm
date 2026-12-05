@@ -114,3 +114,18 @@ async def find(message: Message, command: CommandObject, db):
         await message.answer("Никого не нашёл")
         return
     await message.answer(f"Нашёл: {len(found)}", reply_markup=clients_list(found))
+
+
+@router.callback_query(ClientCb.filter(F.action == "invite"))
+async def invite(call: CallbackQuery, callback_data: ClientCb, db):
+    master_id = await repo.ensure_master(db, call.from_user.id)
+    if not await repo.get_client(db, master_id, callback_data.id):
+        await call.answer("Клиент не найден", show_alert=True)
+        return
+    code = await repo.client_invite(db, master_id, callback_data.id)
+    me = await call.bot.me()
+    await call.message.answer(
+        "Отправь клиенту эту ссылку. Когда он нажмёт Start, напоминания о записи будут приходить ему сами:\n"
+        f"https://t.me/{me.username}?start={code}"
+    )
+    await call.answer()

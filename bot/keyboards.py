@@ -108,7 +108,7 @@ def pay_kb(appointment_id: int, price: int) -> InlineKeyboardMarkup:
 
 
 class ReportCb(CallbackData, prefix="rp"):
-    action: str  # show, tax
+    action: str  # show, tax, xlsx
     kind: str = "month"
     rate: int = 0
 
@@ -120,5 +120,6 @@ def report_kb(kind: str, rate: int) -> InlineKeyboardMarkup:
         kb.button(text=mark + title, callback_data=ReportCb(action="show", kind=k))
     other = 6 if rate == 4 else 4
     kb.button(text=f"Налог {other} % вместо {rate} %", callback_data=ReportCb(action="tax", kind=kind, rate=other))
-    kb.adjust(3, 1)
+    kb.button(text="Скачать Excel", callback_data=ReportCb(action="xlsx", kind=kind))
+    kb.adjust(3, 1, 1)
     return kb.as_markup()

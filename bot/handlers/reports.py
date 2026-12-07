@@ -1,8 +1,9 @@
 from aiogram import F, Router
 from aiogram.filters import Command, StateFilter
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import BufferedInputFile, CallbackQuery, Message
 
 from bot import repo, report
+from bot.export import build_xlsx
 from bot.keyboards import BTN_REPORT, ReportCb, report_kb
 from bot.timeutil import now_local
 
@@ -38,3 +39,14 @@ async def switch_tax(call: CallbackQuery, callback_data: ReportCb, db):
     text, kb = await report_view(db, call.from_user.id, callback_data.kind)
     await call.message.edit_text(text, reply_markup=kb)
     await call.answer(f"Теперь считаю {callback_data.rate} %")
+
+
+@router.callback_query(ReportCb.filter(F.action == "xlsx"))
+async def send_xlsx(call: CallbackQuery, callback_data: ReportCb, db):
+    master_id = await repo.ensure_master(db, call.from_user.id)
+    start, end = report.period(callback_data.kind, now_local().date())
+    r = await report.build(db, master_id, start, end)
+    data = await build_xlsx(db, master_id, r)
+    name = f"otchet_{start:%Y-%m-%d}.xlsx"
+    await call.message.answer_document(BufferedInputFile(data, filename=name))
+    await call.answer()

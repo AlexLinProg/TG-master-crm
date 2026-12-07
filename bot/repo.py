@@ -14,6 +14,11 @@ async def ensure_master(db: aiosqlite.Connection, tg_id: int, name: str = "") ->
     return row["id"]
 
 
+async def set_tax_rate(db, master_id: int, rate: int):
+    await db.execute("UPDATE masters SET tax_rate = ? WHERE id = ?", (rate, master_id))
+    await db.commit()
+
+
 # клиенты
 
 async def add_client(db, master_id: int, name: str, phone: str = "", notes: str = "") -> int:

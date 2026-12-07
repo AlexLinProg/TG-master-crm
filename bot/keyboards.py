@@ -6,6 +6,7 @@ BTN_CLIENTS = "Клиенты"
 BTN_ADD_CLIENT = "Новый клиент"
 BTN_SERVICES = "Услуги"
 BTN_DAY = "Записи"
+BTN_REPORT = "Отчёт"
 
 
 def main_menu() -> ReplyKeyboardMarkup:
@@ -13,6 +14,7 @@ def main_menu() -> ReplyKeyboardMarkup:
         keyboard=[
             [KeyboardButton(text=BTN_CLIENTS), KeyboardButton(text=BTN_ADD_CLIENT)],
             [KeyboardButton(text=BTN_DAY), KeyboardButton(text=BTN_SERVICES)],
+            [KeyboardButton(text=BTN_REPORT)],
         ],
         resize_keyboard=True,
     )
@@ -102,4 +104,21 @@ def pay_kb(appointment_id: int, price: int) -> InlineKeyboardMarkup:
     kb.button(text="Другая сумма", callback_data=PayCb(action="other", id=appointment_id))
     kb.button(text="В долг", callback_data=PayCb(action="debt", id=appointment_id))
     kb.adjust(1, 2)
+    return kb.as_markup()
+
+
+class ReportCb(CallbackData, prefix="rp"):
+    action: str  # show, tax
+    kind: str = "month"
+    rate: int = 0
+
+
+def report_kb(kind: str, rate: int) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    for k, title in (("week", "Неделя"), ("month", "Месяц"), ("prev_month", "Прошлый месяц")):
+        mark = "· " if k == kind else ""
+        kb.button(text=mark + title, callback_data=ReportCb(action="show", kind=k))
+    other = 6 if rate == 4 else 4
+    kb.button(text=f"Налог {other} % вместо {rate} %", callback_data=ReportCb(action="tax", kind=kind, rate=other))
+    kb.adjust(3, 1)
     return kb.as_markup()

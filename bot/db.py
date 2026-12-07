@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS masters (
     id INTEGER PRIMARY KEY,
     tg_id INTEGER UNIQUE NOT NULL,
     name TEXT NOT NULL DEFAULT '',
+    tax_rate INTEGER NOT NULL DEFAULT 4,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

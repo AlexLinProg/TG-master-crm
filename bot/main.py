@@ -4,7 +4,7 @@ import logging
 from aiogram import Bot, Dispatcher
 
 from bot.config import settings
-from bot import reminders
+from bot import billing, reminders
 from bot.db import connect
 from bot.handlers import appointments, clients, reports, services, start
 
@@ -19,6 +19,8 @@ async def main():
     dp.include_router(services.router)
     dp.include_router(appointments.router)
     dp.include_router(reports.router)
+    if settings.billing_enabled:
+        dp.include_router(billing.router)
     reminder_task = asyncio.create_task(reminders.loop(bot, db))
     try:
         await dp.start_polling(bot)

@@ -66,6 +66,12 @@ CREATE TABLE IF NOT EXISTS salon_members (
     role TEXT NOT NULL,
     PRIMARY KEY (salon_id, master_id)
 );
+
+CREATE TABLE IF NOT EXISTS subscriptions (
+    master_id INTEGER PRIMARY KEY REFERENCES masters(id),
+    plan TEXT NOT NULL,
+    paid_until TEXT NOT NULL
+);
 """
 
 

@@ -7,6 +7,8 @@ class Settings(BaseSettings):
     bot_token: str = ""
     db_path: str = "crm.db"
     tz: str = "Europe/Moscow"
+    # подписка выключена, пока не проверю оплату по-настоящему
+    billing_enabled: bool = False
 
 
 settings = Settings()

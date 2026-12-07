@@ -88,3 +88,17 @@ def day_kb(appointments, shift: int) -> InlineKeyboardMarkup:
     sizes.append(2)
     kb.adjust(*sizes)
     return kb.as_markup()
+
+
+class PayCb(CallbackData, prefix="pay"):
+    action: str  # full, debt, other
+    id: int  # id записи
+
+
+def pay_kb(appointment_id: int, price: int) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    kb.button(text=f"Оплатил {price} ₽", callback_data=PayCb(action="full", id=appointment_id))
+    kb.button(text="Другая сумма", callback_data=PayCb(action="other", id=appointment_id))
+    kb.button(text="В долг", callback_data=PayCb(action="debt", id=appointment_id))
+    kb.adjust(1, 2)
+    return kb.as_markup()

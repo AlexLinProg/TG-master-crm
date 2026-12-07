@@ -7,7 +7,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 
 from bot import repo
-from bot.keyboards import BTN_DAY, ApptCb, BookCb, ClientCb, day_kb, main_menu, pick_service
+from bot.keyboards import BTN_DAY, ApptCb, BookCb, ClientCb, PayCb, day_kb, main_menu, pay_kb, pick_service
 from bot.timeutil import now_local, parse_when
 
 router = Router()
@@ -16,6 +16,10 @@ router = Router()
 class Book(StatesGroup):
     service = State()
     when = State()
+
+
+class Pay(StatesGroup):
+    amount = State()
 
 
 @router.callback_query(ClientCb.filter(F.action == "book"))
@@ -102,3 +106,49 @@ async def change_status(call: CallbackQuery, callback_data: ApptCb, db):
     text, kb = await day_view(db, call.from_user.id, callback_data.shift)
     await call.message.edit_text(text, reply_markup=kb)
     await call.answer("Готово")
+    if status == "done":
+        a = await repo.get_appointment(db, master_id, callback_data.id)
+        if a and a["price"] > 0:
+            await call.message.answer("Как с оплатой?", reply_markup=pay_kb(a["id"], a["price"]))
+
+
+@router.callback_query(PayCb.filter(F.action.in_({"full", "debt"})))
+async def pay_quick(call: CallbackQuery, callback_data: PayCb, db):
+    master_id = await repo.ensure_master(db, call.from_user.id)
+    a = await repo.get_appointment(db, master_id, callback_data.id)
+    if not a:
+        await call.answer("Запись не найдена", show_alert=True)
+        return
+    if callback_data.action == "full":
+        await repo.add_payment(db, master_id, a["client_id"], a["price"], now_local(), a["id"])
+        await call.message.edit_text(f"Записал оплату {a['price']} ₽")
+    else:
+        await call.message.edit_text(f"Записал в долг {a['price']} ₽")
+    await call.answer()
+
+
+@router.callback_query(PayCb.filter(F.action == "other"))
+async def pay_other(call: CallbackQuery, callback_data: PayCb, state: FSMContext):
+    await state.set_state(Pay.amount)
+    await state.update_data(appointment_id=callback_data.id)
+    await call.message.answer("Сколько заплатил? Просто число")
+    await call.answer()
+
+
+@router.message(Pay.amount, F.text)
+async def pay_amount(message: Message, state: FSMContext, db):
+    amount = message.text.strip().replace(" ", "")
+    if not amount.isdigit():
+        await message.answer("Нужно число, например 1200")
+        return
+    data = await state.get_data()
+    master_id = await repo.ensure_master(db, message.from_user.id)
+    a = await repo.get_appointment(db, master_id, data["appointment_id"])
+    await state.clear()
+    if not a:
+        await message.answer("Запись не найдена", reply_markup=main_menu())
+        return
+    await repo.add_payment(db, master_id, a["client_id"], int(amount), now_local(), a["id"])
+    debt = await repo.client_debt(db, master_id, a["client_id"])
+    tail = f", долг клиента {debt} ₽" if debt > 0 else ""
+    await message.answer(f"Записал оплату {amount} ₽{tail}", reply_markup=main_menu())

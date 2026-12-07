@@ -53,6 +53,19 @@ CREATE TABLE IF NOT EXISTS payments (
     paid_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_payments_master_time ON payments(master_id, paid_at);
+
+-- на вырост: салон с несколькими мастерами. пока что в боте не используется
+CREATE TABLE IF NOT EXISTS salons (
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS salon_members (
+    salon_id INTEGER NOT NULL REFERENCES salons(id),
+    master_id INTEGER NOT NULL REFERENCES masters(id),
+    role TEXT NOT NULL,
+    PRIMARY KEY (salon_id, master_id)
+);
 """
 
 

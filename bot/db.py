@@ -42,6 +42,16 @@ CREATE TABLE IF NOT EXISTS appointments (
     reminded_2h INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_appointments_master_time ON appointments(master_id, starts_at);
+
+CREATE TABLE IF NOT EXISTS payments (
+    id INTEGER PRIMARY KEY,
+    master_id INTEGER NOT NULL REFERENCES masters(id),
+    client_id INTEGER NOT NULL REFERENCES clients(id),
+    appointment_id INTEGER REFERENCES appointments(id),
+    amount INTEGER NOT NULL,
+    paid_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_payments_master_time ON payments(master_id, paid_at);
 """
 
 

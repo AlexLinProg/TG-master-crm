@@ -192,3 +192,42 @@ async def mark_reminded(db, appointment_id: int, kind: str):
     }[kind]
     await db.execute(sql, (appointment_id,))
     await db.commit()
+
+
+# оплаты. долг = сколько стоили визиты (status done) минус сколько заплатили
+
+async def add_payment(db, master_id: int, client_id: int, amount: int, paid_at: datetime,
+                      appointment_id: int | None = None) -> int:
+    cur = await db.execute(
+        "INSERT INTO payments (master_id, client_id, appointment_id, amount, paid_at) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (master_id, client_id, appointment_id, amount, paid_at.strftime(TIME_FMT)),
+    )
+    await db.commit()
+    return cur.lastrowid
+
+
+async def get_appointment(db, master_id: int, appointment_id: int):
+    cur = await db.execute(
+        "SELECT * FROM appointments WHERE id = ? AND master_id = ?", (appointment_id, master_id)
+    )
+    return await cur.fetchone()
+
+
+DEBT_SQL = (
+    "SELECT c.id, c.name, "
+    "(SELECT COALESCE(SUM(price), 0) FROM appointments WHERE client_id = c.id AND status = 'done') - "
+    "(SELECT COALESCE(SUM(amount), 0) FROM payments WHERE client_id = c.id) AS debt "
+    "FROM clients c WHERE c.master_id = ?"
+)
+
+
+async def client_debt(db, master_id: int, client_id: int) -> int:
+    cur = await db.execute(DEBT_SQL + " AND c.id = ?", (master_id, client_id))
+    row = await cur.fetchone()
+    return row["debt"] if row else 0
+
+
+async def debtors(db, master_id: int):
+    cur = await db.execute(f"SELECT * FROM ({DEBT_SQL}) WHERE debt > 0 ORDER BY debt DESC", (master_id,))
+    return await cur.fetchall()

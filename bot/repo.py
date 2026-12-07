@@ -161,3 +161,34 @@ async def client_history(db, master_id: int, client_id: int, limit: int = 5):
         (master_id, client_id, limit),
     )
     return await cur.fetchall()
+
+
+async def due_reminders(db, now: datetime):
+    """записи, по которым пора напомнить: (запись, 'day' или '2h')"""
+    cur = await db.execute(
+        "SELECT a.*, c.name AS client_name, c.tg_id AS client_tg, s.title AS service_title, "
+        "m.tg_id AS master_tg FROM appointments a "
+        "JOIN clients c ON c.id = a.client_id JOIN masters m ON m.id = a.master_id "
+        "LEFT JOIN services s ON s.id = a.service_id "
+        "WHERE a.status = 'planned' AND a.starts_at > ? AND a.starts_at <= ? "
+        "AND (a.reminded_day = 0 OR a.reminded_2h = 0)",
+        (now.strftime(TIME_FMT), (now + timedelta(days=1)).strftime(TIME_FMT)),
+    )
+    result = []
+    for a in await cur.fetchall():
+        starts = datetime.strptime(a["starts_at"], TIME_FMT)
+        if not a["reminded_2h"] and starts - now <= timedelta(hours=2):
+            result.append((a, "2h"))
+        elif not a["reminded_day"] and starts - now > timedelta(hours=2):
+            result.append((a, "day"))
+    return result
+
+
+async def mark_reminded(db, appointment_id: int, kind: str):
+    # если записали меньше чем за 2 часа, дневное напоминание уже не нужно
+    sql = {
+        "day": "UPDATE appointments SET reminded_day = 1 WHERE id = ?",
+        "2h": "UPDATE appointments SET reminded_day = 1, reminded_2h = 1 WHERE id = ?",
+    }[kind]
+    await db.execute(sql, (appointment_id,))
+    await db.commit()

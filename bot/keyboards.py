@@ -35,8 +35,9 @@ def client_card(client_id: int) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     kb.button(text="Записать", callback_data=ClientCb(action="book", id=client_id))
     kb.button(text="Заметка", callback_data=ClientCb(action="notes", id=client_id))
+    kb.button(text="Внести оплату", callback_data=ClientCb(action="pay", id=client_id))
     kb.button(text="Ссылка для клиента", callback_data=ClientCb(action="invite", id=client_id))
-    kb.adjust(2, 1)
+    kb.adjust(2, 1, 1)
     return kb.as_markup()
 
 

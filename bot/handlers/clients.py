@@ -5,6 +5,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 
 from bot import repo
+from bot.timeutil import now_local
 from bot.keyboards import BTN_ADD_CLIENT, BTN_CLIENTS, ClientCb, client_card, clients_list, main_menu
 
 router = Router()
@@ -19,11 +20,20 @@ class EditNotes(StatesGroup):
     text = State()
 
 
+class DebtPay(StatesGroup):
+    amount = State()
+
+
 async def card_text(db, c) -> str:
     lines = [c["name"]]
     if c["phone"]:
         lines.append(f"Телефон: {c['phone']}")
     lines.append(f"Заметка: {c['notes'] or 'пусто'}")
+    debt = await repo.client_debt(db, c["master_id"], c["id"])
+    if debt > 0:
+        lines.append(f"Долг: {debt} ₽")
+    elif debt < 0:
+        lines.append(f"Предоплата: {-debt} ₽")
     visits = await repo.client_history(db, c["master_id"], c["id"])
     if visits:
         lines.append("\nПоследние визиты:")
@@ -129,3 +139,40 @@ async def invite(call: CallbackQuery, callback_data: ClientCb, db):
         f"https://t.me/{me.username}?start={code}"
     )
     await call.answer()
+
+
+@router.callback_query(ClientCb.filter(F.action == "pay"))
+async def debt_pay_start(call: CallbackQuery, callback_data: ClientCb, state: FSMContext):
+    await state.set_state(DebtPay.amount)
+    await state.update_data(client_id=callback_data.id)
+    await call.message.answer("Сколько внёс клиент? Просто число")
+    await call.answer()
+
+
+@router.message(DebtPay.amount, F.text)
+async def debt_pay_save(message: Message, state: FSMContext, db):
+    amount = message.text.strip().replace(" ", "")
+    if not amount.isdigit():
+        await message.answer("Нужно число, например 500")
+        return
+    data = await state.get_data()
+    master_id = await repo.ensure_master(db, message.from_user.id)
+    c = await repo.get_client(db, master_id, data["client_id"])
+    await state.clear()
+    if not c:
+        await message.answer("Клиент не найден", reply_markup=main_menu())
+        return
+    await repo.add_payment(db, master_id, c["id"], int(amount), now_local())
+    await message.answer(await card_text(db, c), reply_markup=client_card(c["id"]))
+
+
+@router.message(StateFilter(None), Command("debts"))
+async def show_debts(message: Message, db):
+    master_id = await repo.ensure_master(db, message.from_user.id)
+    rows = await repo.debtors(db, master_id)
+    if not rows:
+        await message.answer("Должников нет)")
+        return
+    total = sum(r["debt"] for r in rows)
+    lines = [f"Должны всего {total} ₽:"] + [f"{r['name']} - {r['debt']} ₽" for r in rows]
+    await message.answer("\n".join(lines), reply_markup=clients_list(rows))

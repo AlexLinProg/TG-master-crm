@@ -7,7 +7,7 @@ from bot.config import settings
 
 def now_local() -> datetime:
     # без tzinfo, в базе тоже всё локальное
-    return datetime.now(ZoneInfo(settings.tz)).replace(tzinfo=None, second=0, microsecond=0)
+    return datetime.now(ZoneInfo(settings.timezone)).replace(tzinfo=None, second=0, microsecond=0)
 
 
 def parse_when(text: str, now: datetime) -> datetime | None:
